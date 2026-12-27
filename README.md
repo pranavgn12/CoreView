@@ -1,6 +1,8 @@
 # CoreView
+
+CoreView is a lightweight Linux CPU information dashboard for the terminal, built with C++20 and FTXUI. It displays CPU specifications, capabilities, frequencies, temperatures, cache data, sensors, mitigations, and other hardware details in a responsive TUI.
+
 <img width="716" height="483" alt="Screenshot From 2026-12-27 16-08-01" src="https://github.com/user-attachments/assets/3e9209ce-f36b-4cae-b558-8e645b8e92b6" />
-A Linux CPU information TUI written in C++20 with FTXUI.
 
 ## Build on Fedora
 
