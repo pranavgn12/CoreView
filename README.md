@@ -1,5 +1,5 @@
 # CoreView
-
+<img width="716" height="483" alt="Screenshot From 2026-12-27 16-08-01" src="https://github.com/user-attachments/assets/3e9209ce-f36b-4cae-b558-8e645b8e92b6" />
 A Linux CPU information TUI written in C++20 with FTXUI.
 
 ## Build on Fedora
@@ -172,4 +172,5 @@ will reflow.
   periodic metric refreshes.
 - On short terminals, navigation is compacted or hidden in detail views while
   keyboard shortcuts remain available.
-# CoreView
+
+Coded by chatgpt, refined and UI and concept planned by me
