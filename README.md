@@ -1,178 +1,133 @@
 # CoreView
 
-CoreView is a lightweight Linux CPU information dashboard for the terminal, built with C++20 and FTXUI. It displays CPU specifications, capabilities, frequencies, temperatures, cache data, sensors, mitigations, and other hardware details in a responsive TUI.
+CoreView is a lightweight Linux CPU information dashboard for the terminal, built with C++20 and [FTXUI](https://github.com/ArthurSonzogni/FTXUI). It presents CPU specifications, capabilities, frequencies, temperatures, cache data, sensors, mitigations, and other hardware details in a responsive terminal UI.
 
-<img width="716" height="483" alt="Screenshot From 2026-12-27 16-08-01" src="https://github.com/user-attachments/assets/3e9209ce-f36b-4cae-b558-8e645b8e92b6" />
+<img width="716" height="483" alt="CoreView dashboard screenshot" src="https://github.com/user-attachments/assets/3e9209ce-f36b-4cae-b558-8e645b8e92b6">
 
-## Build on Fedora
+## Features
 
-Install build tools and Git:
+- CPU model, specifications, architecture, cache, and feature information
+- Live frequency and best available CPU temperature readings
+- CPU capabilities and mitigation details
+- Hwmon sensor and thermal-zone detection
+- Keyboard, mouse, scrolling, and terminal-resize support
+- Responsive dashboard and detail layouts for narrow or short terminals
+- Human-readable unavailable values instead of estimated or fabricated data
+
+CoreView refreshes frequency and temperature every 250 ms on the summary screen. It pauses metric polling while a detail page is open so that long text remains stable for selection and copying.
+
+## Requirements
+
+- Linux
+- CMake 3.20 or newer
+- A C++20 compiler
+- Git
+- `make` or another CMake-supported build tool
+
+On Fedora, install the required tools with:
 
 ```bash
 sudo dnf install gcc-c++ cmake make git
 ```
 
-Configure and build (CMake downloads FTXUI on the first configure):
+CMake downloads FTXUI v6.1.9 automatically on the first configure.
+
+## Build
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j"$(nproc)"
+./build/coreview
 ```
 
-Run:
+To install CoreView for the current user:
 
 ```bash
-./build/coreview
+cmake --install build --prefix "$HOME/.local"
+"$HOME/.local/bin/coreview"
 ```
 
 ## Controls
 
-- Click a category button, or press `1` through `6`.
-- `Esc`: return to the dashboard.
-- `r`: refresh detected information.
-- `q`: quit.
+| Action | Control |
+| --- | --- |
+| Open a category | Click it, press `1` through `6`, or use the arrow keys and Enter |
+| Return to the summary | `Esc`, `Home`, `h`, `H`, or `0` |
+| Refresh detected information | `r` |
+| Scroll a detail page | Page Up/Page Down or the mouse wheel |
+| Quit | `q` |
 
-## Static FTXUI linking
+The terminal emulator controls the mouse pointer shape. CoreView highlights hovered and keyboard-focused controls but cannot force a pointer cursor consistently across terminal emulators.
 
-The project requests static FTXUI libraries through `BUILD_SHARED_LIBS=OFF`.
-The executable may still dynamically depend on the Linux C/C++ runtime and other
-system libraries. Inspect those with:
+## Display behavior
+
+- The layout recalculates from the terminal's current width and height after resize events.
+- Narrow terminals wrap cards and feature badges; short terminals use a denser summary layout.
+- The full terminal canvas is painted with the application background.
+- CoreView adapts to the user's terminal size rather than changing the terminal window size itself.
+- Screen updates use FTXUI's diff behavior instead of clearing the entire terminal during metric refreshes.
+
+When a terminal is smaller than 100 columns by 30 rows, xterm-compatible terminals may receive a resize request to 100x30. Terminals that do not support resize requests simply ignore it.
+
+## How data is detected
+
+CoreView reads CPU information from `/proc`, `/sys`, and CPUID where available. Temperature readings prefer CPU-related hwmon sensors and fall back to CPU/SOC thermal zones.
+
+Sensor, frequency, cache, and mitigation information depends on kernel drivers, firmware, permissions, and CPU support. If the kernel or firmware does not expose a suitable sensor, CoreView shows `Not exposed`.
+
+## Linking and static builds
+
+The project requests static FTXUI libraries through `BUILD_SHARED_LIBS=OFF`. The CoreView executable may still use dynamically linked Linux C/C++ runtime libraries. Inspect its dependencies with:
 
 ```bash
 ldd ./build/coreview
 ```
 
-To install the executable locally:
-
-```bash
-cmake --install build --prefix "$HOME/.local"
-```
-
-## Notes
-
-- CPU information is read from `/proc`, `/sys`, and CPUID where available.
-- Sensor, frequency and mitigation information depends on kernel drivers,
-  firmware, permissions and CPU support.
-- The program reports unavailable values rather than inventing them.
-- Build on the oldest Linux distribution you intend to support if you need
-  broad glibc compatibility.
-
-
-## Fully static executable (Fedora, GCC)
-
-The CMake configuration requests `-static` for the final executable. Install
-the static runtime development archives first:
+On Fedora with GCC, the CMake configuration also requests a fully static executable. Install the static runtime development packages before rebuilding:
 
 ```bash
 sudo dnf install glibc-static libstdc++-static
-```
-
-Then reconfigure and rebuild:
-
-```bash
 rm -rf build
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j"$(nproc)"
 ```
 
-Inspect the result:
+Verify the result with:
 
 ```bash
 ldd ./build/coreview
 file ./build/coreview
 ```
 
-For a fully static ELF executable, `ldd` should report:
+For a fully static ELF executable, `ldd` should report `not a dynamic executable`. If the linker cannot find a static archive such as `libc.a`, install the corresponding `*-static` development package.
 
-```text
-not a dynamic executable
-```
+Build on the oldest Linux distribution you intend to support if broad glibc compatibility is required. Fully static glibc binaries can still have portability limitations.
 
-If the linker reports that it cannot find a static archive (for example
-`libc.a`), install the corresponding `*-static` development package. A fully
-static glibc binary can still have portability limitations; build on the
-oldest Linux environment you intend to support and test on the target systems.
+## Troubleshooting
 
-## Redesigned interface
+### CPU temperature shows `Not exposed`
 
-The home view now prioritizes the detected CPU summary, then key capability
-badges, followed by responsive category buttons. It uses a dark navy palette,
-rounded borders, per-category accent colours, and a stronger focused/hovered
-button state. The layout adapts to terminal width and height; detail views can be
-scrolled with Page Up/Page Down or the mouse wheel.
+CoreView could not find a CPU temperature that is readable on your system. Check that:
 
-Controls:
+- your kernel has loaded the appropriate CPU thermal or hwmon driver;
+- firmware and hardware expose CPU temperature sensors; and
+- your user has permission to read the relevant `/sys` entries.
 
-- Click a category button or press `1` through `6`.
-- Use the arrow keys to move focus between category buttons and Enter to open.
-- Press `Esc` to return to the overview.
-- Press `r` to refresh detected values.
-- Use Page Up/Page Down or the mouse wheel to scroll detail pages.
-- Press `q` to quit.
+Not every CPU or laptop exposes a usable temperature sensor.
 
-The actual mouse pointer shape is controlled by the terminal emulator. CoreView
-highlights hovered and keyboard-focused buttons, but cannot reliably force a
-hand/pointer cursor across terminal emulators.
+### FTXUI downloads are unavailable
 
+CMake FetchContent requires network access during the first configure. If dependencies are unavailable, configure the build only after network access or an existing CMake dependency mirror is available.
 
-## Live dashboard behavior
+### A static build cannot link
 
-- The summary page refreshes the current CPU frequency and detected CPU temperature
-  every 250 ms.
-- Temperature is read from CPU-related hwmon sensors when available, with a
-  CPU/SOC thermal-zone fallback. Some laptops do not expose a CPU temperature
-  sensor to unprivileged applications; in that case CoreView shows
-  `Not exposed`.
-- Press `Esc`, `Home`, `h`, or `0` to return to the summary page from any detail
-  page. Detail pages also include a clickable `Overview / Summary` control.
-- Layout is recalculated from the terminal's current width and height and reacts
-  to terminal resize events. Very short terminals use a denser summary layout.
+Install the compiler's and glibc's static development packages. On Fedora, the relevant packages include `glibc-static` and `libstdc++-static`.
 
-CoreView does not force the terminal emulator window to resize. Terminal
-emulators differ in whether they accept programmatic resize requests, and an
-application should not unexpectedly resize a user's terminal. Instead, CoreView
-fits the current terminal and reflows as the user resizes it.
+## Contributing
 
+Bug reports and pull requests are welcome. Before submitting a change, test it on the build type you changed and include:
 
-## Navigation and responsive layout
-
-- The detail pages include a clickable `Overview / Summary` button.
-- `Esc`, `Home`, `h`, or `0` also return to the summary.
-- The application uses the full terminal canvas and recalculates its layout
-  from the terminal width and height whenever FTXUI redraws after a resize.
-- The dashboard uses a denser layout on short terminals and wraps cards and
-  feature badges on narrow terminals.
-- The background is explicitly painted across the full terminal canvas so
-  unused edge columns do not show the terminal's default background.
-
-## Live readings
-
-Current CPU frequency and the best available CPU temperature reading are
-refreshed every 250 ms. CPU temperature prefers CPU-related hwmon sensors and
-falls back to CPU/SOC thermal zones. If the kernel or firmware does not expose
-a suitable sensor, the UI displays `Not exposed`.
-
-The app adapts to the terminal's current size, but does not forcibly resize the
-terminal emulator window. Terminal emulators do not provide a portable,
-reliable resize interface; users can resize the window normally and CoreView
-will reflow.
-
-
-## Latest terminal UX behavior
-
-- The initial dashboard opens with no category visually selected.
-- Detail pages include an Overview / Summary button; `Esc`, `Home`, `H`, or `0`
-  returns to the summary.
-- When the terminal is smaller than 100 columns by 30 rows, CoreView asks
-  xterm-compatible terminal emulators to resize to 100x30. Terminals that do
-  not support window-resize requests simply ignore it; the UI still adapts.
-- Frequency and CPU temperature polling continues at 250 ms on the summary
-  screen, without a visible live-status banner. Polling pauses on detail pages
-  so long text remains stable for selection and copying.
-- FTXUI's screen diff updates changed terminal cells instead of clearing and
-  repainting the entire terminal. No explicit full-screen clear is used during
-  periodic metric refreshes.
-- On short terminals, navigation is compacted or hidden in detail views while
-  keyboard shortcuts remain available.
-
-Coded by chatgpt, refined and UI and concept planned by me
+- the Linux distribution and CPU used;
+- the CoreView build command;
+- the observed and expected behavior; and
+- relevant terminal emulator and terminal size information.
