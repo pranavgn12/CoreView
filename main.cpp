@@ -86,6 +86,7 @@ struct CpuInfo {
     std::string current_temperature = "Not exposed";
     std::string governor = "N/A";
     std::string scaling_driver = "N/A";
+    std::vector<int> logical_cpu_ids;
     std::string l1_cache = "N/A";
     std::string l2_cache = "N/A";
     std::string l3_cache = "N/A";
@@ -356,6 +357,8 @@ CpuInfo detect_cpu() {
             !std::all_of(name.begin() + 3, name.end(),
                          [](unsigned char c) { return std::isdigit(c); })) continue;
         if (read_file(entry / "online") == "0") continue;
+        const int cpu_id = std::stoi(name.substr(3));
+        cpu.logical_cpu_ids.push_back(cpu_id);
         ++cpu.logical_cpus;
         const auto topology = entry / "topology";
         const auto core = read_file(topology / "core_id");
@@ -365,6 +368,7 @@ CpuInfo detect_cpu() {
             package_ids.insert(package);
         }
     }
+    std::sort(cpu.logical_cpu_ids.begin(), cpu.logical_cpu_ids.end());
     cpu.physical_cores = static_cast<int>(core_ids.size());
     cpu.sockets = static_cast<int>(package_ids.size());
     if (cpu.physical_cores == 0) cpu.physical_cores = cpu.logical_cpus;
@@ -445,9 +449,10 @@ std::string power_details(const CpuInfo& cpu) {
     output << "Scaling governor: " << (cpu.governor.empty() ? "Not exposed" : cpu.governor) << '\n';
     output << "Scaling driver: " << (cpu.scaling_driver.empty() ? "Not exposed" : cpu.scaling_driver) << "\n\n";
     output << "PER-CPU FREQUENCY\n";
-    for (int i = 0; i < cpu.logical_cpus; ++i) {
-        const auto value = read_file("/sys/devices/system/cpu/cpu" + std::to_string(i) + "/cpufreq/scaling_cur_freq");
-        output << "CPU " << i << ": " << human_khz(value) << '\n';
+    for (const int cpu_id : cpu.logical_cpu_ids) {
+        const auto value = read_file("/sys/devices/system/cpu/cpu" +
+                                     std::to_string(cpu_id) + "/cpufreq/scaling_cur_freq");
+        output << "CPU " << cpu_id << ": " << human_khz(value) << '\n';
     }
     output << "\nPOWER CONTROLS\n";
     const std::vector<std::pair<std::string, fs::path>> controls = {
@@ -506,12 +511,12 @@ std::string topology_details(const CpuInfo& cpu) {
     output << "L3 cache: " << cpu.l3_cache << '\n';
     output << "Cache line size: " << cpu.cache_line << "\n\n";
     output << "LOGICAL CPU MAP\n";
-    for (int i = 0; i < cpu.logical_cpus; ++i) {
-        const fs::path base = "/sys/devices/system/cpu/cpu" + std::to_string(i) + "/topology";
+    for (const int cpu_id : cpu.logical_cpu_ids) {
+        const fs::path base = "/sys/devices/system/cpu/cpu" + std::to_string(cpu_id) + "/topology";
         const auto package = read_file(base / "physical_package_id");
         const auto core = read_file(base / "core_id");
         const auto siblings = read_file(base / "thread_siblings_list");
-        output << "CPU " << i << "  |  package " << (package.empty() ? "N/A" : package)
+        output << "CPU " << cpu_id << "  |  package " << (package.empty() ? "N/A" : package)
                << "  |  core " << (core.empty() ? "N/A" : core)
                << "  |  siblings " << (siblings.empty() ? "N/A" : siblings) << '\n';
     }
